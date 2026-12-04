@@ -13,7 +13,7 @@ A personal expense-tracking web application built using Python, FastAPI, SQLite,
 - Store expense records in SQLite
 - Responsive dashboard interface
 
-## Technologies Use
+## Technologies Used
 
 - Python
 - FastAPI
