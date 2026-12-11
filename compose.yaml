@@ -1,0 +1,15 @@
+services:
+  app:
+    image: spendwise:1.0
+    container_name: spendwise
+    ports:
+      - "8001:8000"
+    environment:
+      SPENDWISE_DB_PATH: /data/expenses.db
+    volumes:
+      - spendwise-data:/data
+    restart: unless-stopped
+
+volumes:
+  spendwise-data:
+    external: true
