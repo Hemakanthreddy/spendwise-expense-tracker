@@ -1,6 +1,6 @@
 services:
   app:
-    image: spendwise:1.0
+    image: spendwise:${IMAGE_TAG:-1.0}
     container_name: spendwise
     ports:
       - "8001:8000"
