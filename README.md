@@ -101,3 +101,12 @@ Open the interactive API documentation at http://127.0.0.1:8000/docs.
 ---
 
 This project was built for learning and portfolio development.
+
+## CI/CD Pipeline
+
+- Jenkins checks the GitHub repository using Poll SCM.
+- Python source files are validated.
+- Docker images are built and verified.
+- Versioned and latest images are published to Docker Hub.
+- The application is deployed using Docker Compose.
+- An API smoke test verifies deployment.
