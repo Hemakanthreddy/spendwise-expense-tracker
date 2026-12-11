@@ -77,22 +77,37 @@ pipeline {
                 '''
             }
         }
-
         stage('Smoke Test') {
             steps {
                 sh '''
-                    for attempt in 1 2 3 4 5 6 7 8 9 10; do
-                        if curl --fail --silent http://127.0.0.1:8001/expenses; then
-                            echo "SpendWise API is responding."
-                            exit 0
+                    set -eu
+
+                    echo "Waiting for Docker health check..."
+
+                    for attempt in $(seq 1 15); do
+                        STATUS=$(docker inspect spendwise \
+                            --format '{{.State.Health.Status}}')
+
+                        echo "Container health: $STATUS"
+
+                        if [ "$STATUS" = "healthy" ]; then
+                            break
                         fi
-                        sleep 3
+
+                        if [ "$STATUS" = "unhealthy" ]; then
+                            echo "Container is unhealthy."
+                            exit 1
+                        fi
+
+                        sleep 2
                     done
 
-                    echo "Smoke test failed."
-                    exit 1
+                    test "$STATUS" = "healthy"
+
+                    curl --fail --silent --show-error \
+                        http://127.0.0.1:8001/expenses
+
+                    echo "Docker health and API checks passed."
                 '''
             }
         }
-    }
-}
