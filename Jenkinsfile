@@ -36,6 +36,39 @@ pipeline {
             }
         }
 
+        stage('Publish to Docker Hub') {
+            steps {
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'dockerhub-creds',
+                        usernameVariable: 'DOCKERHUB_USER',
+                        passwordVariable: 'DOCKERHUB_TOKEN'
+                    )
+                ]) {
+                    sh '''
+                        set -eu
+                        set +x
+
+                        trap 'docker logout >/dev/null 2>&1 || true' EXIT
+
+                        printf '%s' "$DOCKERHUB_TOKEN" | \
+                          docker login \
+                          --username "$DOCKERHUB_USER" \
+                          --password-stdin
+
+                        docker tag spendwise:${BUILD_NUMBER} \
+                          "$DOCKERHUB_USER/spendwise:${BUILD_NUMBER}"
+
+                        docker tag spendwise:${BUILD_NUMBER} \
+                          "$DOCKERHUB_USER/spendwise:latest"
+
+                        docker push "$DOCKERHUB_USER/spendwise:${BUILD_NUMBER}"
+                        docker push "$DOCKERHUB_USER/spendwise:latest"
+                    '''
+                }
+            }
+        }
+
         stage('Deploy') {
             steps {
                 sh '''
