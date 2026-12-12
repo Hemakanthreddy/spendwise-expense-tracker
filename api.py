@@ -149,11 +149,3 @@ def delete_expense(expense_id: int):
     return {
         "message": "Expense deleted successfully"
     }
-# ---------- Monitoring Test Endpoint ----------
-
-@app.get("/test-error")
-def test_error():
-    raise HTTPException(
-        status_code=500,
-        detail="Intentional error for Prometheus alert testing"
-    )
