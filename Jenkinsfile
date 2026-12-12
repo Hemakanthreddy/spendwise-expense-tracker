@@ -77,6 +77,7 @@ pipeline {
                 '''
             }
         }
+        
         stage('Smoke Test') {
             steps {
                 sh '''
@@ -104,12 +105,22 @@ pipeline {
 
                     test "$STATUS" = "healthy"
 
+                    echo "Checking application API..."
                     curl --fail --silent --show-error \
                         http://127.0.0.1:8001/expenses
 
-                    echo "Docker health and API checks passed."
+                    echo "Checking Prometheus metrics endpoint..."
+                    curl --fail --silent --show-error \
+                        http://127.0.0.1:8001/metrics \
+                        -o /tmp/spendwise-metrics.txt
+
+                    grep -q "http_requests_total" \
+                        /tmp/spendwise-metrics.txt
+
+                    echo "Docker health, API and metrics checks passed."
                 '''
             }
         }
+
     }
 }
