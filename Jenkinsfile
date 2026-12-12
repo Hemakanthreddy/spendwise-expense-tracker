@@ -26,7 +26,7 @@ pipeline {
                     docker build --network=host \
                       -t spendwise:${BUILD_NUMBER} \
                       -t spendwise:latest .
-                '''
+                   '''
             }
         }
 
