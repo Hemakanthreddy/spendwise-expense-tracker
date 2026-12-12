@@ -18,6 +18,9 @@ app = FastAPI(
     description="API to manage personal expenses",
     version="1.0.0"
 )
+from prometheus_fastapi_instrumentator import Instrumentator
+
+Instrumentator().instrument(app).expose(app)
 
 
 # ---------- Frontend Setup ----------
