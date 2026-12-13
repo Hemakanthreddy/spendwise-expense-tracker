@@ -1,10 +1,15 @@
+
 pipeline {
     agent any
+
+    environment {
+        KUBECONFIG = '/var/lib/jenkins/.kube/config'
+        DOCKER_IMAGE = 'hemakanthreddy/spendwise'
+    }
 
     options {
         timestamps()
         disableConcurrentBuilds()
-        skipDefaultCheckout(true)
     }
 
     stages {
@@ -24,9 +29,8 @@ pipeline {
             steps {
                 sh '''
                     docker build --network=host \
-                      -t spendwise:${BUILD_NUMBER} \
-                      -t spendwise:latest .
-                   '''
+                      -t spendwise:${BUILD_NUMBER} .
+                '''
             }
         }
 
@@ -36,91 +40,68 @@ pipeline {
             }
         }
 
-        stage('Publish to Docker Hub') {
+        stage('Push to Docker Hub') {
             steps {
                 withCredentials([
                     usernamePassword(
                         credentialsId: 'dockerhub-creds',
-                        usernameVariable: 'DOCKERHUB_USER',
-                        passwordVariable: 'DOCKERHUB_TOKEN'
+                        usernameVariable: 'DOCKER_USER',
+                        passwordVariable: 'DOCKER_TOKEN'
                     )
                 ]) {
                     sh '''
                         set -eu
                         set +x
 
-                        trap 'docker logout >/dev/null 2>&1 || true' EXIT
-
-                        printf '%s' "$DOCKERHUB_TOKEN" | \
-                          docker login \
-                          --username "$DOCKERHUB_USER" \
-                          --password-stdin
+                        printf '%s' "$DOCKER_TOKEN" | \
+                          docker login -u "$DOCKER_USER" --password-stdin
 
                         docker tag spendwise:${BUILD_NUMBER} \
-                          "$DOCKERHUB_USER/spendwise:${BUILD_NUMBER}"
+                          ${DOCKER_IMAGE}:${BUILD_NUMBER}
 
-                        docker tag spendwise:${BUILD_NUMBER} \
-                          "$DOCKERHUB_USER/spendwise:latest"
+                        docker push ${DOCKER_IMAGE}:${BUILD_NUMBER}
 
-                        docker push "$DOCKERHUB_USER/spendwise:${BUILD_NUMBER}"
-                        docker push "$DOCKERHUB_USER/spendwise:latest"
+                        docker logout
                     '''
                 }
             }
         }
 
-        stage('Deploy') {
+        stage('Deploy to Kubernetes') {
             steps {
                 sh '''
-                    IMAGE_TAG=${BUILD_NUMBER} \
-                    docker compose -p expenses-tracker up -d --remove-orphans
+                    kubectl set image deployment/spendwise \
+                      spendwise=${DOCKER_IMAGE}:${BUILD_NUMBER}
+
+                    kubectl rollout status deployment/spendwise \
+                      --timeout=120s
                 '''
             }
         }
-        
+
         stage('Smoke Test') {
             steps {
                 sh '''
                     set -eu
 
-                    echo "Waiting for Docker health check..."
+                    kubectl port-forward service/spendwise \
+                      18001:8000 >/tmp/spendwise-forward.log 2>&1 &
 
-                    for attempt in $(seq 1 15); do
-                        STATUS=$(docker inspect spendwise \
-                            --format '{{.State.Health.Status}}')
+                    PF_PID=$!
+                    trap 'kill $PF_PID 2>/dev/null || true' EXIT
 
-                        echo "Container health: $STATUS"
-
-                        if [ "$STATUS" = "healthy" ]; then
-                            break
+                    for i in $(seq 1 15); do
+                        if curl -fsS http://127.0.0.1:18001/expenses; then
+                            echo "SpendWise API test passed."
+                            exit 0
                         fi
-
-                        if [ "$STATUS" = "unhealthy" ]; then
-                            echo "Container is unhealthy."
-                            exit 1
-                        fi
-
                         sleep 2
                     done
 
-                    test "$STATUS" = "healthy"
-
-                    echo "Checking application API..."
-                    curl --fail --silent --show-error \
-                        http://127.0.0.1:8001/expenses
-
-                    echo "Checking Prometheus metrics endpoint..."
-                    curl --fail --silent --show-error \
-                        http://127.0.0.1:8001/metrics \
-                        -o /tmp/spendwise-metrics.txt
-
-                    grep -q "http_requests_total" \
-                        /tmp/spendwise-metrics.txt
-
-                    echo "Docker health, API and metrics checks passed."
+                    echo "SpendWise API test failed."
+                    exit 1
                 '''
             }
         }
-
     }
 }

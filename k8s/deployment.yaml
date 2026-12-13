@@ -15,7 +15,8 @@ spec:
     spec:
       containers:
         - name: spendwise
-          image: spendwise:28
+          image: hemakanthreddy/spendwise:latest
+          imagePullPolicy: Always
           ports:
             - containerPort: 8000
           env:
