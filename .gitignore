@@ -15,3 +15,15 @@ expenses.db
 # Editor settings
 .vscode/
 .idea/
+
+# Terraform
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+terraform-state-backup.json
+*.tfplan
+*.plan
+crash.log
+crash.*.log
+*_override.tf
+*_override.tf.json
